@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ai-exchange · Архитектура</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#10161e; --line:#1c2630; --ink:#eaf0f4; --dim:#9aabb7; --faint:#62707b;
+    --web:#3ddbd9; --bot:#ffb454; --data:#a78bfa; --ws:#7ee787; --rest:#ff6b6b; --auth:#c792ea; --ext:#f78da7;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--ink);font-family:'Hanken Grotesk',sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 26px 130px}
+  .mono{font-family:'JetBrains Mono',monospace}
+
+  header{padding:72px 0 6px}
+  .kick{font-family:'JetBrains Mono';font-size:11.5px;letter-spacing:.3em;text-transform:uppercase;color:var(--faint)}
+  h1{font-family:'Bricolage Grotesque';font-weight:800;font-size:clamp(38px,6vw,66px);letter-spacing:-.03em;line-height:1;margin:12px 0 0}
+  h1 .a{color:var(--web)}h1 .b{color:var(--bot)}
+  header p{max-width:700px;color:var(--dim);font-size:17px;margin-top:18px}
+  header p b{color:var(--ink);font-weight:600}
+
+  .toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+  .toc a{font-family:'JetBrains Mono';font-size:12px;color:var(--dim);text-decoration:none;border:1px solid var(--line);
+    padding:7px 12px;border-radius:100px;transition:.18s}
+  .toc a:hover{border-color:var(--web);color:var(--ink)}
+
+  section{padding:58px 0 0;scroll-margin-top:14px}
+  .snum{font-family:'JetBrains Mono';font-size:12px;color:var(--faint);letter-spacing:.1em}
+  h2{font-family:'Bricolage Grotesque';font-weight:700;font-size:clamp(24px,3.4vw,34px);letter-spacing:-.02em;margin:8px 0 0}
+  .lead{color:var(--dim);font-size:15.5px;max-width:760px;margin-top:12px}
+  .lead b{color:var(--ink);font-weight:600}
+  .lead code{font-family:'JetBrains Mono';font-size:12.5px;background:rgba(255,255,255,.05);padding:1px 5px;border-radius:4px;color:#cfe7e6}
+
+  .diagram{margin:24px 0 8px;border:1px solid var(--line);border-radius:16px;background:
+    radial-gradient(1300px 520px at 50% -20%,rgba(61,219,217,.045),transparent),
+    linear-gradient(180deg,#0e141b,#0b0f14);padding:20px}
+  svg.d{width:100%;height:auto;display:block}
+
+  /* zones & boxes */
+  .zone{fill:rgba(255,255,255,.014);stroke:#33414e;stroke-width:1.3;stroke-dasharray:6 5}
+  .zone-web{stroke:rgba(61,219,217,.4)}
+  .zone-bot{stroke:rgba(255,180,84,.4)}
+  .zlabel{fill:#8493a0;font-family:'JetBrains Mono';font-size:11.5px;letter-spacing:.14em;text-transform:uppercase}
+  .bx{stroke-width:1.7}
+  .bx-web{fill:rgba(61,219,217,.10);stroke:var(--web)}
+  .bx-bot{fill:rgba(255,180,84,.10);stroke:var(--bot)}
+  .bx-data{fill:rgba(167,139,250,.12);stroke:var(--data)}
+  .bx-ws{fill:rgba(126,231,135,.10);stroke:var(--ws)}
+  .bx-ext{fill:rgba(247,141,167,.10);stroke:var(--ext)}
+  .bx-n{fill:rgba(255,255,255,.04);stroke:#41515e}
+  .bt{fill:#eef4f7;font-family:'Bricolage Grotesque';font-weight:600;font-size:15px;text-anchor:middle}
+  .bt-s{font-size:13.5px}
+  .bts{fill:#9fb0bc;font-family:'JetBrains Mono';font-size:10.5px;text-anchor:middle}
+  .btl{fill:#dfe8ee;font-family:'JetBrains Mono';font-size:11px;text-anchor:start}
+  .btl-d{fill:#8b9aa6;font-family:'JetBrains Mono';font-size:9.5px;text-anchor:start}
+  .rt{fill:#cdeaea;font-family:'JetBrains Mono';font-weight:700;font-size:12px;text-anchor:middle}
+  .rd{fill:#8b9aa6;font-family:'JetBrains Mono';font-size:9px;text-anchor:middle}
+  .num{font-family:'JetBrains Mono';font-weight:700;text-anchor:middle}
+
+  .edge{fill:none;stroke:#76858f;stroke-width:2}
+  .e-web{stroke:var(--web)}.e-bot{stroke:var(--bot)}.e-data{stroke:var(--data)}
+  .e-ws{stroke:var(--ws)}.e-rest{stroke:var(--rest)}.e-auth{stroke:var(--auth)}.e-ext{stroke:var(--ext)}
+  .dash{stroke-dasharray:5 4}
+  .flow{stroke-dasharray:8 8;animation:dash 1.1s linear infinite}
+  @keyframes dash{to{stroke-dashoffset:-16}}
+  .life{stroke:#2c3a47;stroke-width:1.4;stroke-dasharray:3 5}
+  .el{fill:#dde7ed;font-family:'JetBrains Mono';font-size:11px;text-anchor:middle;paint-order:stroke;stroke:#0b0f14;stroke-width:4.5px;stroke-linejoin:round}
+  .el-s{font-size:10px}
+
+  .leg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px 22px;margin-top:16px}
+  .leg li{list-style:none;font-size:13.5px;color:var(--dim);display:flex;gap:9px;align-items:baseline}
+  .leg li b{color:var(--ink);font-weight:600}
+  .leg .sw{width:13px;height:13px;border-radius:4px;flex:none;margin-top:3px}
+  .leg code{font-family:'JetBrains Mono';font-size:11.5px;background:rgba(255,255,255,.05);padding:1px 5px;border-radius:4px;color:#cfe7e6}
+
+  .reveal{opacity:0;transform:translateY(18px);transition:.6s cubic-bezier(.2,.7,.3,1)}
+  .reveal.in{opacity:1;transform:none}
+  @media(max-width:640px){.leg{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <marker id="a-n" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#76858f"/></marker>
+  <marker id="a-web" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3ddbd9"/></marker>
+  <marker id="a-bot" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffb454"/></marker>
+  <marker id="a-data" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#a78bfa"/></marker>
+  <marker id="a-ws" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7ee787"/></marker>
+  <marker id="a-rest" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff6b6b"/></marker>
+  <marker id="a-auth" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c792ea"/></marker>
+  <marker id="a-ext" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#f78da7"/></marker>
+</defs></svg>
+
+<div class="wrap">
+
+  <header>
+    <div class="kick">Архитектура · ai-exchange</div>
+    <h1><span class="a">web</span> &amp; <span class="b">bot</span></h1>
+    <p>Telegram Mini App из двух частей. <b>BOT</b> (Python) — мозг: API, AI-агент и источник интерфейса. <b>WEB</b> (Next.js) — экран: рисует присланные ботом карточки и подключает кошельки. Восемь схем — от общей картины до отдельных механизмов.</p>
+    <div class="toc">
+      <a href="#s1">1 · Общая схема</a>
+      <a href="#s2">2 · Внутри BOT</a>
+      <a href="#s3">3 · 16 инструментов</a>
+      <a href="#s4">4 · Путь сообщения</a>
+      <a href="#s5">5 · card-event</a>
+      <a href="#s6">6 · Авторизация</a>
+      <a href="#s7">7 · Экраны</a>
+      <a href="#s8">8 · Хранилища</a>
+    </div>
+  </header>
+
+  <!-- ===================== 1 ===================== -->
+  <section id="s1" class="reveal">
+    <div class="snum mono">01 / С высоты</div>
+    <h2>Общая схема</h2>
+    <p class="lead">Две зоны — <b>WEB</b> и <b>BOT</b> — и три канала между ними: <b>REST</b> (фронт просит данные), <b>WebSocket</b> через Centrifugo (бот шлёт ответ), <b>Auth</b> (общий секрет Telegram). Бот хранит данные в Mongo, задачи в Redis, дёргает внешние API.</p>
+
+    <div class="diagram">
+      <svg class="d" viewBox="0 0 1200 660">
+        <!-- Telegram -->
+        <rect class="bx bx-n" x="480" y="22" width="240" height="54" rx="11"/>
+        <text class="bt" x="600" y="45">Telegram</text>
+        <text class="bts" x="600" y="62">клиент · открывает Mini App</text>
+
+        <!-- WEB zone -->
+        <rect class="zone zone-web" x="60" y="150" width="430" height="350" rx="16"/>
+        <text class="zlabel" x="80" y="178">WEB · фронтенд · Next.js</text>
+        <rect class="bx bx-web" x="86" y="196" width="378" height="50" rx="9"/>
+        <text class="bt bt-s" x="275" y="219">PieClientRoot</text>
+        <text class="bts" x="275" y="236">просит у бота дерево страниц</text>
+        <rect class="bx bx-web" x="86" y="258" width="378" height="50" rx="9"/>
+        <text class="bt bt-s" x="275" y="281">58 pieui-карточек</text>
+        <text class="bts" x="275" y="298">рисуют интерфейс</text>
+        <rect class="bx bx-web" x="86" y="320" width="182" height="50" rx="9"/>
+        <text class="bt bt-s" x="177" y="350">Turnkey / HL SDK</text>
+        <rect class="bx bx-web" x="282" y="320" width="182" height="50" rx="9"/>
+        <text class="bt bt-s" x="373" y="350">App-Lock (KV)</text>
+        <rect class="bx bx-web" x="86" y="382" width="378" height="46" rx="9"/>
+        <text class="bts" x="275" y="409" style="fill:#cdeaea">Telegram WebApp · initData</text>
+
+        <!-- BOT zone -->
+        <rect class="zone zone-bot" x="710" y="150" width="430" height="350" rx="16"/>
+        <text class="zlabel" x="730" y="178">BOT · бэкенд · Python</text>
+        <rect class="bx bx-bot" x="736" y="196" width="378" height="50" rx="9"/>
+        <text class="bt bt-s" x="925" y="219">web.py — FastAPI + pie</text>
+        <text class="bts" x="925" y="236">страницы и эндпоинты</text>
+        <rect class="bx bx-bot" x="736" y="258" width="378" height="56" rx="9"/>
+        <text class="bt bt-s" x="925" y="283">Executor → AI-агент (gpt-5.2)</text>
+        <text class="bts" x="925" y="301">16 инструментов</text>
+        <rect class="bx bx-bot" x="736" y="326" width="182" height="48" rx="9"/>
+        <text class="bt bt-s" x="827" y="355">main.py — бот</text>
+        <rect class="bx bx-bot" x="932" y="326" width="182" height="48" rx="9"/>
+        <text class="bt bt-s" x="1023" y="355">background</text>
+        <rect class="bx bx-bot" x="736" y="386" width="378" height="46" rx="9"/>
+        <text class="bts" x="925" y="413" style="fill:#ffd9a0">ExchangeContext.emit → Centrifugo</text>
+
+        <!-- Telegram -> zones -->
+        <path class="edge e-web" marker-end="url(#a-web)" d="M540,76 V110 H275 V150"/>
+        <text class="el" x="345" y="100">① открыть (initData)</text>
+        <path class="edge e-bot" marker-end="url(#a-bot)" d="M660,76 V110 H925 V150"/>
+        <text class="el" x="855" y="100">/start (webhook)</text>
+
+        <!-- channels -->
+        <path class="edge e-rest" marker-end="url(#a-rest)" d="M490,250 H710"/>
+        <text class="el" x="600" y="241">REST · страницы + действия</text>
+        <path class="edge e-ws flow" marker-end="url(#a-ws)" d="M710,322 H490"/>
+        <text class="el" x="600" y="313">WebSocket · стрим ответа</text>
+        <path class="edge e-auth" marker-end="url(#a-auth)" marker-start="url(#a-auth)" d="M490,405 H710"/>
+        <text class="el" x="600" y="396">Auth · JWT</text>
+
+        <!-- data row -->
+        <rect class="bx bx-ext" x="560" y="560" width="150" height="64" rx="11"/>
+        <text class="bt bt-s" x="635" y="588">Внешние API</text>
+        <text class="bts" x="635" y="605">OpenAI · Turnkey · HL</text>
+        <rect class="bx bx-data" x="730" y="560" width="150" height="64" rx="11"/>
+        <text class="bt bt-s" x="805" y="588">MongoDB</text>
+        <text class="bts" x="805" y="605">состояние</text>
+        <rect class="bx bx-data" x="900" y="560" width="110" height="64" rx="11"/>
+        <text class="bt bt-s" x="955" y="588">Redis</text>
+        <text class="bts" x="955" y="605">задачи</text>
+        <rect class="bx bx-ws" x="1030" y="560" width="110" height="64" rx="11"/>
+        <text class="bt bt-s" x="1085" y="585">Centri-</text>
+        <text class="bt bt-s" x="1085" y="602">fugo</text>
+
+        <path class="edge e-ext" marker-end="url(#a-ext)" d="M820,500 V530 H635 V560"/>
+        <path class="edge e-data" marker-end="url(#a-data)" d="M900,500 V530 H805 V560"/>
+        <path class="edge e-data" marker-end="url(#a-data)" d="M960,500 V540 H955 V560"/>
+        <path class="edge e-ws" marker-end="url(#a-ws)" d="M1040,500 V540 H1085 V560"/>
+      </svg>
+    </div>
+    <ul class="leg">
+      <li><span class="sw" style="background:var(--rest)"></span><span><b>REST</b> — фронт открывается из Telegram, просит вёрстку страниц и шлёт действия пользователя.</span></li>
+      <li><span class="sw" style="background:var(--ws)"></span><span><b>WebSocket</b> — ответ агента течёт по Centrifugo, а не в HTTP-ответе.</span></li>
+      <li><span class="sw" style="background:var(--auth)"></span><span><b>Auth</b> — один <code>BOT_TOKEN</code> проверяет обе стороны, дальше живёт JWT-кука.</span></li>
+      <li><span class="sw" style="background:var(--data)"></span><span><b>Данные</b> — Mongo (юзеры/чаты/алерты), Redis (фон), внешние крипто-API.</span></li>
+    </ul>
+  </section>
+
+  <!-- ===================== 2 ===================== -->
+  <section id="s2" class="reveal">
+    <div class="snum mono">02 / Заглянем внутрь</div>
+    <h2>Что внутри BOT</h2>
+    <p class="lead">Три процесса на одном образе. Верхняя дорожка — обработка чата: <b>web.py → Executor → агент → инструменты</b>. Агент в цикле зовёт инструменты. Ответ уходит вниз через Context → Centrifugo. Отдельная зона — фоновый воркер.</p>
+
+    <div class="diagram">
+      <svg class="d" viewBox="0 0 1200 580">
+        <!-- main pipeline -->
+        <rect class="bx bx-bot" x="40" y="56" width="190" height="64" rx="11"/>
+        <text class="bt bt-s" x="135" y="84">web.py</text>
+        <text class="bts" x="135" y="101">приём сообщения</text>
+        <rect class="bx bx-bot" x="310" y="56" width="190" height="64" rx="11"/>
+        <text class="bt bt-s" x="405" y="84">Executor</text>
+        <text class="bts" x="405" y="101">run_and_stream</text>
+        <rect class="bx bx-bot" x="580" y="56" width="190" height="64" rx="11"/>
+        <text class="bt bt-s" x="675" y="84">AI-агент</text>
+        <text class="bts" x="675" y="101">gpt-5.2 · openai-agents</text>
+        <rect class="bx bx-bot" x="850" y="56" width="190" height="64" rx="11"/>
+        <text class="bt bt-s" x="945" y="84">16 инструментов</text>
+        <text class="bts" x="945" y="101">exchange/ai/tools</text>
+
+        <path class="edge e-bot" marker-end="url(#a-bot)" d="M230,88 H310"/>
+        <path class="edge e-bot" marker-end="url(#a-bot)" d="M500,88 H580"/>
+        <path class="edge e-bot" marker-end="url(#a-bot)" d="M770,76 H850"/>
+        <path class="edge e-bot dash" marker-end="url(#a-bot)" d="M850,100 H770"/>
+        <text class="el el-s" x="810" y="46">вызов</text>
+        <text class="el el-s" x="810" y="135">результат</text>
+
+        <!-- db under web.py -->
+        <rect class="bx bx-data" x="40" y="210" width="190" height="60" rx="11"/>
+        <text class="bt bt-s" x="135" y="237">MongoDB</text>
+        <text class="bts" x="135" y="254">чаты · юзеры</text>
+        <path class="edge e-data" marker-end="url(#a-data)" marker-start="url(#a-data)" d="M250,100 H280 V240 H230"/>
+        <text class="el el-s" x="296" y="175">пишет/читает</text>
+
+        <!-- context + centrifugo under executor -->
+        <rect class="bx bx-bot" x="310" y="210" width="190" height="60" rx="11"/>
+        <text class="bt bt-s" x="405" y="237">ExchangeContext</text>
+        <text class="bts" x="405" y="254">emit() · send_*</text>
+        <path class="edge e-bot" marker-end="url(#a-bot)" d="M405,120 V210"/>
+        <rect class="bx bx-ws" x="310" y="330" width="190" height="58" rx="11"/>
+        <text class="bt bt-s" x="405" y="356">Centrifugo</text>
+        <text class="bts" x="405" y="373">→ в браузер (WS)</text>
+        <path class="edge e-ws flow" marker-end="url(#a-ws)" d="M405,270 V330"/>
+
+        <!-- tools -> integrations -> external -->
+        <rect class="bx bx-bot" x="580" y="210" width="190" height="60" rx="11"/>
+        <text class="bt bt-s" x="675" y="237">exchange/api</text>
+        <text class="bts" x="675" y="254">адаптеры</text>
+        <rect class="bx bx-ext" x="850" y="210" width="190" height="60" rx="11"/>
+        <text class="bts" x="945" y="232" style="fill:#ffd0dc">OpenAI · Turnkey</text>
+        <text class="bts" x="945" y="248" style="fill:#ffd0dc">Hyperliquid · Polymarket</text>
+        <text class="bts" x="945" y="264" style="fill:#ffd0dc">CoinGecko · Blockscout</text>
+        <path class="edge e-bot" marker-end="url(#a-bot)" d="M945,120 V210"/>
+        <path class="edge e-ext" marker-end="url(#a-ext)" d="M770,240 H850"/>
+
+        <!-- background zone -->
+        <rect class="zone" x="40" y="430" width="1000" height="110" rx="14"/>
+        <text class="zlabel" x="60" y="458">background.py · фоновый воркер</text>
+        <rect class="bx bx-n" x="64" y="470" width="150" height="50" rx="9"/>
+        <text class="rt" x="139" y="500">scheduler</text>
+        <rect class="bx bx-data" x="270" y="470" width="120" height="50" rx="9"/>
+        <text class="rt" x="330" y="500">Redis</text>
+        <rect class="bx bx-n" x="446" y="470" width="160" height="50" rx="9"/>
+        <text class="rt" x="526" y="495">price alerts</text>
+        <text class="rd" x="526" y="510">оценка</text>
+        <rect class="bx bx-ext" x="662" y="470" width="150" height="50" rx="9"/>
+        <text class="rt" x="737" y="495">CoinGecko</text>
+        <text class="rd" x="737" y="510">цены</text>
+        <rect class="bx bx-bot" x="868" y="470" width="150" height="50" rx="9"/>
+        <text class="rt" x="943" y="495">Telegram</text>
+        <text class="rd" x="943" y="510">уведомление</text>
+        <path class="edge e-n" marker-end="url(#a-n)" d="M214,495 H270"/>
+        <path class="edge e-n" marker-end="url(#a-n)" d="M390,495 H446"/>
+        <path class="edge e-n" marker-end="url(#a-n)" d="M606,495 H662"/>
+        <path class="edge e-n" marker-end="url(#a-n)" d="M812,495 H868"/>
+        <text class="el el-s" x="242" y="464">5 мин</text>
+      </svg>
+    </div>
+    <ul class="leg">
+      <li><span class="sw" style="background:var(--bot)"></span><span><b>Верх</b> — главный путь обработки: агент циклично зовёт инструменты и получает результаты.</span></li>
+      <li><span class="sw" style="background:var(--ws)"></span><span><b>Низ-центр</b> — Context эмитит текст и карточки в Centrifugo → браузер.</span></li>
+      <li><span class="sw" style="background:var(--ext)"></span><span><b>api-слой</b> — единственная точка контакта с внешними сервисами (с кэшем).</span></li>
+      <li><span class="sw" style="background:#41515e"></span><span><b>Зона фон</b> — независимая дорожка: раз в 5 мин проверка алертов → уведомление в Telegram.</span></li>
+    </ul>
+  </section>
+
+  <!-- ===================== 3 ===================== -->
+  <section id="s3" class="reveal">
+    <div class="snum mono">03 / Руки агента</div>
+    <h2>16 инструментов агента</h2>
+    <p class="lead">Каждый инструмент (<code>@function_tool</code>) делает одно: тянет данные из внешнего API и/или «рисует» карточку в чат через <code>ExchangeContext</code>. Четыре группы по назначению.</p>
+
+    <div class="diagram">
+      <svg class="d" viewBox="0 0 1200 560">
+        <rect class="bx bx-bot" x="480" y="20" width="240" height="52" rx="11"/>
+        <text class="bt" x="600" y="44">AI-агент</text>
+        <text class="bts" x="600" y="61">выбирает инструмент</text>
+
+        <!-- 4 group containers -->
+        <!-- A wallet -->
+        <rect class="zone zone-web" x="30" y="120" width="270" height="410" rx="14"/>
+        <text class="zlabel" x="48" y="147" style="fill:#3ddbd9">Кошелёк и баланс</text>
+        <g>
+          <rect class="bx bx-web" x="48" y="160" width="234" height="56" rx="8"/>
+          <text class="btl" x="62" y="182">get_user_wallet_*</text>
+          <text class="btl-d" x="62" y="200">Turnkey + EVM RPC → wallet card</text>
+          <rect class="bx bx-web" x="48" y="226" width="234" height="56" rx="8"/>
+          <text class="btl" x="62" y="248">get_transactions_history</text>
+          <text class="btl-d" x="62" y="266">indexer → history card</text>
+          <rect class="bx bx-web" x="48" y="292" width="234" height="56" rx="8"/>
+          <text class="btl" x="62" y="314">get_transaction_information</text>
+          <text class="btl-d" x="62" y="332">indexer → одна транзакция</text>
+          <rect class="bx bx-web" x="48" y="358" width="234" height="56" rx="8"/>
+          <text class="btl" x="62" y="380">deposit_crypto</text>
+          <text class="btl-d" x="62" y="398">→ deposit card</text>
+        </g>
+
+        <!-- B trade -->
+        <rect class="zone zone-bot" x="320" y="120" width="270" height="410" rx="14"/>
+        <text class="zlabel" x="338" y="147" style="fill:#ffb454">Сделки</text>
+        <g>
+          <rect class="bx bx-bot" x="338" y="160" width="234" height="56" rx="8"/>
+          <text class="btl" x="352" y="182">get_swap_information</text>
+          <text class="btl-d" x="352" y="200">ref.finance → swap-график</text>
+          <rect class="bx bx-bot" x="338" y="226" width="234" height="56" rx="8"/>
+          <text class="btl" x="352" y="248">send_swap_approval</text>
+          <text class="btl-d" x="352" y="266">→ NEAR swap-виджет (подпись)</text>
+          <rect class="bx bx-bot" x="338" y="292" width="234" height="56" rx="8"/>
+          <text class="btl" x="352" y="314">open_perpetual_order</text>
+          <text class="btl-d" x="352" y="332">→ Hyperliquid perp-виджет</text>
+        </g>
+
+        <!-- C markets -->
+        <rect class="zone" x="610" y="120" width="270" height="410" rx="14" style="stroke:rgba(247,141,167,.4)"/>
+        <text class="zlabel" x="628" y="147" style="fill:#f78da7">Рынки и цены</text>
+        <g>
+          <rect class="bx bx-ext" x="628" y="160" width="234" height="56" rx="8"/>
+          <text class="btl" x="642" y="182">get_token_price / resolve</text>
+          <text class="btl-d" x="642" y="200">indexer (CoinGecko)</text>
+          <rect class="bx bx-ext" x="628" y="226" width="234" height="56" rx="8"/>
+          <text class="btl" x="642" y="248">search_token</text>
+          <text class="btl-d" x="642" y="266">inventory → token-search card</text>
+          <rect class="bx bx-ext" x="628" y="292" width="234" height="56" rx="8"/>
+          <text class="btl" x="642" y="314">get_hyperliquid_perps</text>
+          <text class="btl-d" x="642" y="332">HL API → perps-карусель</text>
+          <rect class="bx bx-ext" x="628" y="358" width="234" height="56" rx="8"/>
+          <text class="btl" x="642" y="380">list_prediction_markets</text>
+          <text class="btl-d" x="642" y="398">Polymarket → карусель</text>
+        </g>
+
+        <!-- D interactive -->
+        <rect class="zone" x="900" y="120" width="270" height="410" rx="14" style="stroke:rgba(199,146,234,.4)"/>
+        <text class="zlabel" x="918" y="147" style="fill:#c792ea">Интерактив</text>
+        <g>
+          <rect class="bx bx-n" x="918" y="160" width="234" height="74" rx="8" style="stroke:#c792ea"/>
+          <text class="btl" x="932" y="184">choose_address_book_contact</text>
+          <text class="btl-d" x="932" y="202">показывает picker</text>
+          <text class="btl-d" x="932" y="216">и ЖДЁТ выбор (см. схему 5)</text>
+        </g>
+        <text class="bts" x="1035" y="300" style="fill:#8b9aa6">остальные tools могут</text>
+        <text class="bts" x="1035" y="316" style="fill:#8b9aa6">тоже ждать card-event:</text>
+        <text class="bts" x="1035" y="332" style="fill:#8b9aa6">swap, perp, approve</text>
+
+        <!-- arrows agent -> groups -->
+        <path class="edge e-web" marker-end="url(#a-web)" d="M520,72 V96 H165 V120"/>
+        <path class="edge e-bot" marker-end="url(#a-bot)" d="M565,72 V108 H455 V120"/>
+        <path class="edge e-ext" marker-end="url(#a-ext)" d="M635,72 V108 H745 V120"/>
+        <path class="edge e-auth" marker-end="url(#a-auth)" d="M680,72 V96 H1035 V120"/>
+      </svg>
+    </div>
+    <ul class="leg">
+      <li><span class="sw" style="background:var(--web)"></span><span><b>Кошелёк</b> — балансы и история через Turnkey + индексер.</span></li>
+      <li><span class="sw" style="background:var(--bot)"></span><span><b>Сделки</b> — рисуют виджеты, которые пользователь подписывает в браузере.</span></li>
+      <li><span class="sw" style="background:var(--ext)"></span><span><b>Рынки</b> — цены, поиск токенов, перпы, рынки предсказаний (с кэшем).</span></li>
+      <li><span class="sw" style="background:var(--auth)"></span><span><b>Интерактив</b> — инструмент приостанавливается и ждёт действия пользователя.</span></li>
+    </ul>
+  </section>
+
+  <!-- ===================== 4 ===================== -->
+  <section id="s4" class="reveal">
+    <div class="snum mono">04 / По шагам (sequence)</div>
+    <h2>Путь одного сообщения</h2>
+    <p class="lead">Кто кому что шлёт во времени (сверху вниз). Колонки — участники, стрелки — события.</p>
+
+    <div class="diagram">
+      <svg class="d" viewBox="0 0 1200 480">
+        <!-- lane headers -->
+        <rect class="bx bx-web" x="35" y="26" width="190" height="46" rx="9"/><text class="bt bt-s" x="130" y="54">WEB (фронт)</text>
+        <rect class="bx bx-bot" x="295" y="26" width="190" height="46" rx="9"/><text class="bt bt-s" x="390" y="54">BOT (Executor)</text>
+        <rect class="bx bx-bot" x="555" y="26" width="190" height="46" rx="9"/><text class="bt bt-s" x="650" y="54">Агент + tools</text>
+        <rect class="bx bx-ws" x="795" y="26" width="190" height="46" rx="9"/><text class="bt bt-s" x="890" y="54">Centrifugo</text>
+        <rect class="bx bx-data" x="1015" y="26" width="170" height="46" rx="9"/><text class="bt bt-s" x="1100" y="54">MongoDB</text>
+        <!-- lifelines -->
+        <line class="life" x1="130" y1="72" x2="130" y2="450"/>
+        <line class="life" x1="390" y1="72" x2="390" y2="450"/>
+        <line class="life" x1="650" y1="72" x2="650" y2="450"/>
+        <line class="life" x1="890" y1="72" x2="890" y2="450"/>
+        <line class="life" x1="1100" y1="72" x2="1100" y2="450"/>
+        <!-- steps -->
+        <path class="edge e-rest" marker-end="url(#a-rest)" d="M130,110 H390"/>
+        <text class="el" x="260" y="101">① пишет сообщение</text>
+        <path class="edge e-data" marker-end="url(#a-data)" d="M390,150 H1100"/>
+        <text class="el" x="700" y="141">② сохранить в чат</text>
+        <path class="edge e-bot" marker-end="url(#a-bot)" d="M390,190 H650"/>
+        <text class="el" x="520" y="181">③ запустить агента (в фоне)</text>
+        <path class="edge e-ext" marker-end="url(#a-ext)" d="M650,230 h80 v18 h-80"/>
+        <text class="el" x="845" y="243">④ зовёт инструменты → внешние API</text>
+        <path class="edge e-ws flow" marker-end="url(#a-ws)" d="M650,290 H890"/>
+        <text class="el" x="770" y="281">⑤ дельты текста + карточки</text>
+        <path class="edge e-ws flow" marker-end="url(#a-ws)" d="M890,330 H130"/>
+        <text class="el" x="500" y="321">⑥ стрим в реальном времени</text>
+        <path class="edge e-data" marker-end="url(#a-data)" d="M390,370 H1100"/>
+        <text class="el" x="700" y="361">⑦ финал + text_complete</text>
+        <path class="edge e-auth dash" marker-end="url(#a-auth)" d="M130,415 H650"/>
+        <text class="el" x="390" y="406">⑧ card-event — клик по кнопке (опц.)</text>
+      </svg>
+    </div>
+    <ul class="leg">
+      <li><span class="sw" style="background:var(--rest)"></span><span><b>①</b> Текст уходит на бота по REST.</span></li>
+      <li><span class="sw" style="background:var(--bot)"></span><span><b>②–③</b> Бот сохраняет сообщение и запускает агента фоном — HTTP-ответ пустой.</span></li>
+      <li><span class="sw" style="background:var(--ws)"></span><span><b>⑤–⑥</b> Текст течёт по WebSocket, фронт дорисовывает его сразу.</span></li>
+      <li><span class="sw" style="background:var(--auth)"></span><span><b>⑧</b> Клик по карточке возвращается в агента (подробно — схема 5).</span></li>
+    </ul>
+  </section>
+
+  <!-- ===================== 5 ===================== -->
+  <section id="s5" class="reveal">
+    <div class="snum mono">05 / Механизм</div>
+    <h2>Как карточка «будит» инструмент</h2>
+    <p class="lead">Некоторым инструментам нужен ответ пользователя (выбрать адрес, подтвердить swap). Инструмент <b>засыпает</b> на <code>asyncio.Future</code>, а клик по карточке его будит.</p>
+
+    <div class="diagram">
+      <svg class="d" viewBox="0 0 1200 330">
+        <rect class="bx bx-bot" x="40" y="50" width="200" height="80" rx="12"/>
+        <text class="bt bt-s" x="140" y="83">Инструмент</text>
+        <text class="bts" x="140" y="101">эмитит picker-карточку</text>
+        <text class="bts" x="140" y="117">и ждёт…</text>
+
+        <rect class="bx bx-ws" x="320" y="50" width="180" height="80" rx="12"/>
+        <text class="bt bt-s" x="410" y="86">Centrifugo</text>
+        <text class="bts" x="410" y="104">→ карточка в чат</text>
+
+        <rect class="bx bx-web" x="580" y="50" width="200" height="80" rx="12"/>
+        <text class="bt bt-s" x="680" y="83">WEB</text>
+        <text class="bts" x="680" y="101">пользователь жмёт</text>
+        <text class="bts" x="680" y="117">кнопку</text>
+
+        <rect class="bx bx-bot" x="860" y="50" width="200" height="80" rx="12"/>
+        <text class="bt bt-s" x="960" y="79">card_events.py</text>
+        <text class="bts" x="960" y="97">POST /api/chat/</text>
+        <text class="bts" x="960" y="113">card-event</text>
+
+        <!-- future registry -->
+        <rect class="bx bx-data" x="430" y="220" width="280" height="64" rx="12"/>
+        <text class="bt bt-s" x="570" y="248">Реестр Future</text>
+        <text class="bts" x="570" y="266">ключ: (conv_id, message_id)</text>
+
+        <path class="edge e-ws flow" marker-end="url(#a-ws)" d="M240,90 H320"/>
+        <path class="edge e-ws flow" marker-end="url(#a-ws)" d="M500,90 H580"/>
+        <path class="edge e-rest" marker-end="url(#a-rest)" d="M780,90 H860"/>
+        <text class="el el-s" x="820" y="80">card-event</text>
+
+        <!-- tool registers future -->
+        <path class="edge e-bot dash" marker-end="url(#a-data)" d="M140,130 V252 H430"/>
+        <text class="el el-s" x="280" y="245">создаёт Future</text>
+        <!-- endpoint resolves -->
+        <path class="edge e-data" marker-end="url(#a-data)" d="M960,130 V252 H710"/>
+        <text class="el el-s" x="840" y="245">resolve → set_result</text>
+        <!-- wakes tool -->
+        <path class="edge e-bot flow" marker-end="url(#a-bot)" d="M430,268 H150 V130"/>
+        <text class="el el-s" x="250" y="300">инструмент просыпается с payload</text>
+      </svg>
+    </div>
+    <ul class="leg">
+      <li><span class="sw" style="background:var(--bot)"></span><span>Инструмент эмитит карточку и регистрирует <code>Future</code> по ключу диалога.</span></li>
+      <li><span class="sw" style="background:var(--web)"></span><span>Клик уходит как <code>card-event</code>; событие тоже пишется в историю чата.</span></li>
+      <li><span class="sw" style="background:var(--data)"></span><span>Эндпоинт находит Future и кладёт в него результат.</span></li>
+      <li><span class="sw" style="background:var(--bot)"></span><span>Инструмент просыпается с payload и продолжает выполнение.</span></li>
+    </ul>
+  </section>
+
+  <!-- ===================== 6 ===================== -->
+  <section id="s6" class="reveal">
+    <div class="snum mono">06 / Доступ</div>
+    <h2>Авторизация</h2>
+    <p class="lead">Один секрет <code>BOT_TOKEN</code> связывает всё. Telegram подписывает <code>initData</code>, фронт проверяет подпись на Worker, бот резолвит юзера и ставит JWT-куку.</p>
+
+    <div class="diagram">
+      <svg class="d" viewBox="0 0 1200 300">
+        <rect class="bx bx-n" x="40" y="110" width="190" height="80" rx="12"/>
+        <text class="bt bt-s" x="135" y="143">Telegram</text>
+        <text class="bts" x="135" y="161">подписывает initData</text>
+        <text class="bts" x="135" y="177">(HMAC, bot_token)</text>
+
+        <rect class="bx bx-web" x="330" y="110" width="220" height="80" rx="12"/>
+        <text class="bt bt-s" x="440" y="138">WEB · Worker</text>
+        <text class="bts" x="440" y="156">проверяет HMAC-SHA256</text>
+        <text class="bts" x="440" y="172">replay-защита 24ч</text>
+
+        <rect class="bx bx-bot" x="650" y="110" width="240" height="80" rx="12"/>
+        <text class="bt bt-s" x="770" y="138">BOT · ResolvedUser</text>
+        <text class="bts" x="770" y="156">initData → иначе JWT-кука</text>
+        <text class="bts" x="770" y="172">грузит User из Mongo</text>
+
+        <rect class="bx bx-auth" x="980" y="110" width="180" height="80" rx="12" style="fill:rgba(199,146,234,.1);stroke:#c792ea"/>
+        <text class="bt bt-s" x="1070" y="143">auth_token</text>
+        <text class="bts" x="1070" y="161">JWT-кука</text>
+        <text class="bts" x="1070" y="177">{tg_id, platform}</text>
+
+        <path class="edge e-n" marker-end="url(#a-n)" d="M230,150 H330"/>
+        <path class="edge e-web" marker-end="url(#a-web)" d="M550,150 H650"/>
+        <text class="el el-s" x="600" y="140">запрос + initData</text>
+        <path class="edge e-auth" marker-end="url(#a-auth)" d="M890,150 H980"/>
+        <text class="el el-s" x="935" y="140">выдаёт</text>
+        <path class="edge e-auth dash" marker-end="url(#a-auth)" d="M1070,190 V240 H440 V190"/>
+        <text class="el el-s" x="740" y="234">кука летит в каждом следующем запросе (card-event и пр.)</text>
+      </svg>
+    </div>
+    <ul class="leg">
+      <li><span class="sw" style="background:#41515e"></span><span><b>Telegram</b> подписывает данные запуска своим токеном.</span></li>
+      <li><span class="sw" style="background:var(--web)"></span><span><b>WEB</b> валидирует подпись на эдже (Cloudflare Worker).</span></li>
+      <li><span class="sw" style="background:var(--bot)"></span><span><b>BOT</b> резолвит юзера: initData или JWT-кука, грузит из Mongo.</span></li>
+      <li><span class="sw" style="background:var(--auth)"></span><span><b>JWT-кука</b> <code>auth_token</code> ездит во всех последующих запросах.</span></li>
+    </ul>
+  </section>
+
+  <!-- ===================== 7 ===================== -->
+  <section id="s7" class="reveal">
+    <div class="snum mono">07 / Навигация</div>
+    <h2>Карта экранов</h2>
+    <p class="lead">Вход — <code>/start</code> → <code>/home</code>. От Home расходятся 4 области; стрелки — переходы внутри. Все экраны под авторизацией.</p>
+
+    <div class="diagram">
+      <svg class="d" viewBox="0 0 1200 580">
+        <rect class="bx bx-web" x="500" y="22" width="200" height="48" rx="10"/>
+        <text class="rt" x="600" y="44" style="font-size:13px">/home</text>
+        <text class="rd" x="600" y="59">вход · баланс · карусели</text>
+
+        <!-- 4 column heads from home -->
+        <path class="edge e-web" marker-end="url(#a-web)" d="M520,70 V100 H150 V134"/>
+        <path class="edge e-web" marker-end="url(#a-web)" d="M560,70 V116 H430 V134"/>
+        <path class="edge e-web" marker-end="url(#a-web)" d="M640,70 V116 H730 V134"/>
+        <path class="edge e-web" marker-end="url(#a-web)" d="M680,70 V100 H1010 V134"/>
+
+        <!-- CHAT -->
+        <text class="zlabel" x="150" y="124" style="text-anchor:middle;fill:#3ddbd9">Чат</text>
+        <rect class="bx bx-web" x="55" y="134" width="190" height="46" rx="9"/><text class="rt" x="150" y="161">/chat</text>
+        <rect class="bx bx-web" x="55" y="210" width="190" height="46" rx="9"/><text class="rt" x="150" y="237">/topics</text>
+        <path class="edge e-auth" marker-end="url(#a-auth)" d="M150,180 V210"/>
+
+        <!-- TRADE -->
+        <text class="zlabel" x="430" y="124" style="text-anchor:middle;fill:#3ddbd9">Торговля</text>
+        <rect class="bx bx-web" x="335" y="134" width="190" height="46" rx="9"/><text class="rt" x="430" y="161">/exchange</text>
+        <rect class="bx bx-web" x="335" y="210" width="190" height="46" rx="9"/><text class="rt" x="430" y="237">/perpetuals</text>
+        <rect class="bx bx-web" x="335" y="286" width="190" height="46" rx="9"/><text class="rt" x="430" y="313" style="font-size:10.5px">/perpetuals/deposit</text>
+        <rect class="bx bx-web" x="335" y="362" width="190" height="46" rx="9"/><text class="rt" x="430" y="389" style="font-size:10px">/prediction-markets</text>
+        <path class="edge e-auth" marker-end="url(#a-auth)" d="M430,180 V210"/>
+        <path class="edge e-auth" marker-end="url(#a-auth)" d="M430,256 V286"/>
+        <path class="edge e-auth" marker-end="url(#a-auth)" d="M325,157 V385 H333"/>
+
+        <!-- WALLET -->
+        <text class="zlabel" x="730" y="124" style="text-anchor:middle;fill:#3ddbd9">Кошелёк</text>
+        <rect class="bx bx-web" x="635" y="134" width="190" height="46" rx="9"/><text class="rt" x="730" y="161">/wallet</text>
+        <rect class="bx bx-web" x="635" y="210" width="190" height="46" rx="9"/><text class="rt" x="730" y="237">/deposit</text>
+        <rect class="bx bx-web" x="635" y="286" width="190" height="46" rx="9"/><text class="rt" x="730" y="313">/withdraw</text>
+        <rect class="bx bx-web" x="635" y="362" width="190" height="46" rx="9"/><text class="rt" x="730" y="389">/holdings</text>
+        <rect class="bx bx-web" x="635" y="438" width="190" height="46" rx="9"/><text class="rt" x="730" y="465" style="font-size:11px">/holdings/add</text>
+        <rect class="bx bx-web" x="635" y="514" width="190" height="46" rx="9"/><text class="rt" x="730" y="541">/address-book</text>
+        <path class="edge e-auth" marker-end="url(#a-auth)" d="M625,157 V233 H633"/>
+        <path class="edge e-auth" marker-end="url(#a-auth)" d="M625,157 V309 H633"/>
+        <path class="edge e-auth" marker-end="url(#a-auth)" d="M625,157 V385 H633"/>
+        <path class="edge e-auth" marker-end="url(#a-auth)" d="M625,157 V537 H633"/>
+        <path class="edge e-auth" marker-end="url(#a-auth)" d="M730,408 V438"/>
+
+        <!-- SETTINGS -->
+        <text class="zlabel" x="1010" y="124" style="text-anchor:middle;fill:#3ddbd9">Настройки</text>
+        <rect class="bx bx-web" x="915" y="134" width="220" height="46" rx="9"/><text class="rt" x="1025" y="161">/notifications</text>
+        <rect class="bx bx-web" x="915" y="210" width="220" height="46" rx="9"/><text class="rt" x="1025" y="237" style="font-size:10.5px">/notifications/prices</text>
+        <rect class="bx bx-web" x="915" y="286" width="220" height="46" rx="9"/><text class="rt" x="1025" y="313">/preferences</text>
+        <rect class="bx bx-web" x="915" y="362" width="220" height="46" rx="9"/><text class="rt" x="1025" y="389">/scan</text>
+        <path class="edge e-auth" marker-end="url(#a-auth)" d="M1025,180 V210"/>
+        <path class="edge e-auth" marker-end="url(#a-auth)" d="M905,157 V309 H913"/>
+        <path class="edge e-auth" marker-end="url(#a-auth)" d="M905,157 V385 H913"/>
+      </svg>
+    </div>
+    <ul class="leg">
+      <li><span class="sw" style="background:var(--web)"></span><span><b>Home</b> — точка входа, отсюда 4 области.</span></li>
+      <li><span class="sw" style="background:var(--auth)"></span><span><b>Стрелки</b> — переходы (напр. <code>/holdings → /holdings/add</code>).</span></li>
+      <li><span class="sw" style="background:#41515e"></span><span>Нет юзера → редирект на <code>/not_supported</code>.</span></li>
+      <li><span class="sw" style="background:#41515e"></span><span>Назад — кнопка Telegram через <code>navStack</code>.</span></li>
+    </ul>
+  </section>
+
+  <!-- ===================== 8 ===================== -->
+  <section id="s8" class="reveal">
+    <div class="snum mono">08 / Где что лежит</div>
+    <h2>Хранилища и связи</h2>
+    <p class="lead">Коллекции связаны не ссылками, а ключом <code>tg_id + platform</code>. Mongo — постоянное состояние, Redis — задачи, Centrifugo — труба, Cloudflare KV — PIN на эдже.</p>
+
+    <div class="diagram">
+      <svg class="d" viewBox="0 0 1200 470">
+        <!-- processes -->
+        <rect class="bx bx-web" x="30" y="40" width="180" height="60" rx="11"/><text class="bt bt-s" x="120" y="66">WEB</text><text class="bts" x="120" y="83">фронт</text>
+        <rect class="bx bx-bot" x="30" y="190" width="180" height="74" rx="11"/><text class="bt bt-s" x="120" y="220">BOT</text><text class="bts" x="120" y="237">web + агент</text>
+        <rect class="bx bx-bot" x="30" y="350" width="180" height="64" rx="11"/><text class="bt bt-s" x="120" y="377">background</text><text class="bts" x="120" y="394">воркер</text>
+
+        <!-- MongoDB -->
+        <rect class="zone zone-bot" x="370" y="36" width="300" height="330" rx="14" style="stroke:rgba(167,139,250,.5)"/>
+        <text class="zlabel" x="392" y="64" style="fill:#a78bfa">MongoDB</text>
+        <rect class="bx bx-data" x="392" y="78" width="256" height="50" rx="8"/><text class="rt" x="520" y="98">users</text><text class="rd" x="520" y="114">кошелёк · контакты · holdings</text>
+        <rect class="bx bx-data" x="392" y="140" width="256" height="50" rx="8"/><text class="rt" x="520" y="160">ai_conversations</text><text class="rd" x="520" y="176">чаты · сообщения · card-events</text>
+        <rect class="bx bx-data" x="392" y="202" width="256" height="50" rx="8"/><text class="rt" x="520" y="222">price_alerts</text><text class="rd" x="520" y="238">threshold · percent</text>
+        <rect class="bx bx-data" x="392" y="264" width="256" height="50" rx="8"/><text class="rt" x="520" y="284">cache_db.kv</text><text class="rd" x="520" y="300">кэш Polymarket / HL (TTL)</text>
+        <text class="bts" x="520" y="346" style="fill:#a78bfa">связь: tg_id + platform</text>
+
+        <!-- right stores -->
+        <rect class="bx bx-data" x="770" y="40" width="250" height="64" rx="11"/><text class="bt bt-s" x="895" y="68">Redis</text><text class="bts" x="895" y="85">очередь задач + лок</text>
+        <rect class="bx bx-ws" x="770" y="180" width="250" height="64" rx="11"/><text class="bt bt-s" x="895" y="208">Centrifugo</text><text class="bts" x="895" y="225">WS-транспорт (не хранилище)</text>
+        <rect class="bx bx-web" x="770" y="320" width="250" height="74" rx="11"/><text class="bt bt-s" x="895" y="350">Cloudflare KV</text><text class="bts" x="895" y="368">App-Lock: PIN-код</text><text class="bts" x="895" y="384" style="fill:#5f8b8a">на эдже, в бота не ходит</text>
+
+        <!-- arrows -->
+        <path class="edge e-data" marker-end="url(#a-data)" marker-start="url(#a-data)" d="M210,215 H290 V160 H370"/>
+        <text class="el el-s" x="300" y="150">читает / пишет</text>
+        <path class="edge e-data" marker-end="url(#a-data)" d="M210,380 H320 V227 H370"/>
+        <text class="el el-s" x="300" y="300">алерты</text>
+        <path class="edge e-bot" marker-end="url(#a-bot)" d="M210,365 V72 H770"/>
+        <text class="el el-s" x="480" y="64" style="fill:#ffb454">задачи</text>
+        <path class="edge e-ws flow" marker-end="url(#a-ws)" d="M210,235 V212 H770"/>
+        <text class="el el-s" x="500" y="204">стрим</text>
+        <path class="edge e-ws flow" marker-end="url(#a-ws)" d="M770,200 H250 V100"/>
+        <path class="edge e-web" marker-end="url(#a-web)" d="M210,70 V356 H770" opacity="0"/>
+        <path class="edge e-web" marker-end="url(#a-web)" d="M120,100 V356 H770"/>
+        <text class="el el-s" x="430" y="348" style="fill:#3ddbd9">PIN</text>
+      </svg>
+    </div>
+    <ul class="leg">
+      <li><span class="sw" style="background:var(--data)"></span><span><b>MongoDB</b> — 4 коллекции, общий ключ <code>tg_id+platform</code>.</span></li>
+      <li><span class="sw" style="background:var(--bot)"></span><span><b>Redis</b> — очередь фоновых задач и лок от дублей между репликами.</span></li>
+      <li><span class="sw" style="background:var(--ws)"></span><span><b>Centrifugo</b> — труба WebSocket bot → web (не хранит данные).</span></li>
+      <li><span class="sw" style="background:var(--web)"></span><span><b>Cloudflare KV</b> — PIN App-Lock, живёт у фронта на эдже.</span></li>
+    </ul>
+  </section>
+
+  <div style="padding:56px 0 0;border-top:1px solid var(--line);margin-top:58px">
+    <div class="mono" style="font-size:12px;color:var(--faint);line-height:2">
+      <b style="color:var(--ink)">WEB</b> Next.js 16 · React 19 · pieui · Cloudflare Worker &nbsp;·&nbsp;
+      <b style="color:var(--ink)">BOT</b> Python · FastAPI · openai-agents · beanie &nbsp;·&nbsp;
+      <b style="color:var(--ink)">infra</b> MongoDB · Redis · Centrifugo · Turnkey
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const rev=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');rev.unobserve(e.target)}}),{threshold:.04});
+  document.querySelectorAll('.reveal').forEach(el=>rev.observe(el));
+</script>
+</body>
+</html>
